@@ -1,14 +1,19 @@
-# Job Hunt — Automated Job Search (manual-run edition)
+# RoleRadar
 
 A self-contained job search for **Manpreet Rathore**, targeting SDE2/SWE-III
 (current level, highest match), SDE3/Senior/Staff, AI-Agent-Platform, Senior
 Backend, and Research/Applied-Research Engineer roles **worldwide**
 (sponsorship-friendly).
 
-Everything lives in this folder (`~/Trials/job-hunt`). It **reuses the career-ops
-engine** (`~/Trials/career-ops`) — scanning, ranking, evaluation, CV/cover
-generation are all career-ops' own code. This folder holds only your data plus a
-few thin convenience wrappers. **Nothing here writes to the career-ops repo.**
+RoleRadar is a data-isolation layer + local board UI on top of the
+**career-ops** engine — scanning, ranking, evaluation, CV/cover generation
+are all career-ops' own code. This repo holds only your data plus a few thin
+convenience wrappers, checked out as career-ops' sibling directory (see
+*Getting Started* below). **Nothing here writes to the career-ops repo.**
+
+> This particular checkout's local folder is still named `job-hunt/` on disk.
+> That's fine — every path in this repo is self-locating, so the folder can
+> be named anything, `roleradar/` included; nothing depends on it.
 
 > **You run everything manually.** There is no scheduler and no background
 > automation — you trigger a scan when you want one and read the results in
@@ -35,6 +40,30 @@ works, as long as the two repos are siblings inside it. `.engine/` and
 `export CAREER_OPS_CODE=/path/to/career-ops` yourself if your career-ops
 checkout lives somewhere else entirely (not a sibling).
 
+### Quick setup — as close to one command as this gets
+
+```bash
+mkdir -p ~/dev && cd ~/dev \
+  && npx @santifer/career-ops init \
+  && git clone <ROLERADAR_REPO_URL> roleradar \
+  && cd roleradar \
+  && mkdir -p data output reports \
+  && ./cops-jobhunt doctor.mjs
+```
+
+Replace `<ROLERADAR_REPO_URL>` with wherever you push this repo (e.g.
+`git@github.com:<you>/roleradar.git`). `npx @santifer/career-ops init` is
+career-ops' own installer — it clones career-ops into `./career-ops` and
+installs its dependencies (it may prompt you for a couple of choices; see
+career-ops' docs if you want a fully non-interactive install). Everything
+after that is this repo's own wiring. `doctor.mjs`'s output tells you exactly
+what's still missing (your `cv.md`, `config/profile.yml`, etc.) — that's
+*Bring your own identity*, step 4 below; nothing above can do that part for
+you, since it's your data.
+
+If you'd rather understand (or troubleshoot) each piece individually, the
+same setup broken into steps:
+
 ### Prerequisites
 
 - **Node.js** (career-ops requires ≥18, ≥22.5 recommended) and **npm**.
@@ -55,14 +84,14 @@ above and its dependencies installed — see its `README.md` or
 `git clone` options) and CLI login/billing setup. Once it's installed, you
 should have `~/Trials/career-ops` with `node_modules/` already populated.
 
-### 2. Get this repo (job-hunt)
+### 2. Get this repo (roleradar)
 
 Clone/place this repo as career-ops' sibling, per the layout above.
 
 ### 3. Validate the wiring
 
 ```bash
-cd job-hunt
+cd roleradar   # or whatever you named the local folder
 mkdir -p data output reports   # see note below — do this before running doctor
 ./cops-jobhunt doctor.mjs
 ```
@@ -74,8 +103,8 @@ mkdir -p data output reports   # see note below — do this before running docto
 > `doctor.mjs` tries to auto-create them, but it runs from inside `.engine`,
 > where the path already "exists" as a dangling symlink — so its own
 > auto-create fails with a `✗`. Creating the three real directories once,
-> directly in `job-hunt/`, sidesteps that; the symlinks resolve immediately
-> after.
+> directly in this repo's root, sidesteps that; the symlinks resolve
+> immediately after.
 
 This runs career-ops' own setup-validation checklist (`doctor.mjs`) through
 the `.engine` mirror, so it checks *your job-hunt data*, not career-ops'
