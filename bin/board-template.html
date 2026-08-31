@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Board</title>
+<style>
+/* ── design tokens ─────────────────────────────────────────────────────────
+   Warm paper surfaces, ink text, systems blue as the only accent. Green /
+   amber / red are reserved for meaning (score bands, run status) and are never
+   used decoratively. Light is the base; dark redefines only the values.      */
+:root{
+ --bg:#fdfcf9; --sc:#f4f1ea; --sc2:#ebe7dd; --ol:#e3ded2; --olv:#efebe1;
+ --on:#1f1d19; --onv:#6b6459; --on3:#968e80;
+ --acc:#3b82f6; --fill:#2b6fe0; --fillon:#fff;
+ --accbg:#e9eff9; --accfg:#1c5fc4; --accring:rgba(59,130,246,.16);
+ --rowsel:#f6f4ee; --rowhov:#faf8f3;
+ --ok:#3f7d53; --warn:#a9711a; --err:#b3392f;
+ --cons:#f4f1ea; --consfg:#3a352d; --inp:#fffefb;
+ --grain:.04; --shadow:rgba(90,75,45,.13);
+ color-scheme:light;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#141311; --sc:#1a1815; --sc2:#24211d; --ol:#2b2723; --olv:#211e1a;
+ --on:#f2efe9; --onv:#9a938a; --on3:#6d6760;
+ --acc:#7ab3ff; --fill:#7ab3ff; --fillon:#0a1c33;
+ --accbg:#182739; --accfg:#bcd8ff; --accring:rgba(122,179,255,.2);
+ --rowsel:#1c1a17; --rowhov:#191714;
+ --ok:#6fae82; --warn:#d5a44e; --err:#e0837a;
+ --cons:#0f0e0c; --consfg:#c8c2b8; --inp:#1a1815;
+ --grain:.055; --shadow:rgba(0,0,0,.5);
+ color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+ --bg:#141311; --sc:#1a1815; --sc2:#24211d; --ol:#2b2723; --olv:#211e1a;
+ --on:#f2efe9; --onv:#9a938a; --on3:#6d6760;
+ --acc:#7ab3ff; --fill:#7ab3ff; --fillon:#0a1c33;
+ --accbg:#182739; --accfg:#bcd8ff; --accring:rgba(122,179,255,.2);
+ --rowsel:#1c1a17; --rowhov:#191714;
+ --ok:#6fae82; --warn:#d5a44e; --err:#e0837a;
+ --cons:#0f0e0c; --consfg:#c8c2b8; --inp:#1a1815;
+ --grain:.055; --shadow:rgba(0,0,0,.5);
+ color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+/* Author display rules (.confirmbar is display:flex) outrank the UA [hidden]
+   rule, so state it explicitly — everything here toggles via el.hidden. */
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--on);
+ font:13px/1.45 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+ letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+/* paper grain — a real texture, kept faint enough to feel rather than notice */
+#grain{position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:var(--grain);
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.app{display:flex;flex-direction:column;height:100%}
+.topbar{display:flex;align-items:center;gap:10px;height:44px;flex:none;
+ padding:0 14px;border-bottom:1px solid var(--ol);background:var(--bg)}
+.topbar h1{margin:0;font-size:13.5px;font-weight:560;letter-spacing:-.012em}
+.topbar .meta{color:var(--onv);font-size:11.5px}
+.spacer{margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--onv);
+ background:var(--sc);border:1px solid var(--ol);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--on3);flex:none}
+.pill.up .dot{background:var(--ok)}
+.pill.down .dot{background:var(--on3)}
+.iconbtn{background:none;border:1px solid var(--ol);border-radius:6px;color:var(--onv);
+ width:26px;height:24px;cursor:pointer;display:grid;place-items:center;padding:0}
+.iconbtn:hover{color:var(--on);border-color:var(--on3)}
+.ico{width:14px;height:14px;fill:currentColor;flex:none}
+
+.body{display:flex;flex:1;min-height:0}
+
+/* ── rail ── */
+.rail{width:208px;flex:none;background:var(--sc);border-right:1px solid var(--ol);
+ padding:10px 8px;overflow-y:auto}
+.lbl{font-size:9.5px;font-weight:620;color:var(--on3);letter-spacing:.6px;
+ text-transform:uppercase;padding:0 8px;margin:0 0 6px}
+.item{display:flex;align-items:center;gap:9px;width:100%;height:27px;padding:0 9px;
+ border:0;border-radius:6px;background:none;color:var(--on);font:inherit;font-size:12px;
+ font-weight:460;text-align:left;cursor:pointer;margin-bottom:1px}
+.item:hover:not(:disabled){background:var(--sc2)}
+.item .ico{color:var(--on3)}
+.item .k{margin-left:auto;font-size:10px;color:var(--on3);
+ font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.item.on{background:var(--accbg);color:var(--accfg);font-weight:540}
+.item.on .ico,.item.on .k{color:var(--acc)}
+.item.busy{color:var(--onv)}
+.item:disabled{opacity:.4;cursor:not-allowed}
+.item.running{background:var(--accbg);color:var(--accfg)}
+.divider{height:1px;background:var(--ol);margin:10px 4px}
+.enginerow{display:flex;gap:5px;padding:0 4px;margin-top:3px}
+.enginerow select{flex:1;min-width:0;background:var(--inp);border:1px solid var(--ol);
+ border-radius:6px;color:var(--on);font:inherit;font-size:11.5px;padding:4px 6px;cursor:pointer}
+.enginerow button{background:var(--sc2);border:1px solid var(--ol);border-radius:6px;
+ color:var(--on);font:inherit;font-size:11.5px;padding:4px 9px;cursor:pointer}
+.enginerow button:hover:not(:disabled){border-color:var(--on3)}
+.enginerow button:disabled{opacity:.4;cursor:not-allowed}
+.railnote{font-size:10.5px;color:var(--on3);padding:6px 9px 0;line-height:1.4}
+.toggle{display:flex;align-items:center;gap:7px;padding:6px 9px 2px;
+ font-size:11px;color:var(--onv);cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--acc);margin:0}
+.toggle:hover{color:var(--on)}
+
+/* ── main ── */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.searchrow{display:flex;align-items:center;gap:9px;padding:10px 14px 8px;flex:none}
+.srch{flex:1;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;
+ background:var(--inp);border:1px solid var(--ol);border-radius:7px}
+.srch:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--accring)}
+.srch .ico{color:var(--on3)}
+.srch input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--on);
+ font:inherit;font-size:12px;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.srch input::placeholder{color:var(--on3);font-family:inherit}
+.count{color:var(--onv);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.tablewrap{flex:1;overflow:auto;min-height:0}
+table.grid{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;z-index:3;text-align:left;padding:0 12px 7px;
+ font-size:9.5px;font-weight:620;color:var(--on3);letter-spacing:.4px;text-transform:uppercase;
+ background:var(--bg);border-bottom:1px solid var(--ol);white-space:nowrap}
+th .lbltxt{cursor:pointer}
+th .lbltxt:hover{color:var(--on)}
+th .arw{opacity:.6;font-size:9px}
+.fbtn{margin-left:5px;background:none;border:0;color:var(--on3);cursor:pointer;
+ font-size:10px;padding:1px 3px;border-radius:4px;vertical-align:middle}
+.fbtn:hover{color:var(--on);background:var(--sc2)}
+.fbtn.on{color:var(--accfg);background:var(--accbg)}
+td{padding:6px 12px;border-bottom:1px solid var(--olv);vertical-align:top}
+tbody tr:hover td{background:var(--rowhov)}
+.sc{font-variant-numeric:tabular-nums;font-weight:580;font-size:12.5px;white-space:nowrap}
+.sc.strong{color:var(--ok)} .sc.good{color:var(--on)}
+.sc.marginal,.sc.skip{color:var(--onv)} .sc.unranked{color:var(--on3)}
+.co{font-weight:520;white-space:nowrap}
+.tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:9px;
+ font-weight:560;background:var(--accbg);color:var(--accfg);vertical-align:1px}
+/* The whole ROW opens the posting, so the title needs no link decoration —
+   it stays plain ink. The <a> is kept for keyboard and screen-reader users
+   (and for cmd-click / "open in new tab"), just styled invisibly. */
+td a{color:inherit;text-decoration:none}
+tbody tr{cursor:pointer}
+tbody tr:hover td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
+tbody tr:hover .openhint{opacity:1}
+.openhint{float:right;font-size:10px;color:var(--on3);opacity:0;
+ transition:opacity .12s;margin-left:8px}
+.loc{color:var(--onv);font-size:11.5px}
+.why{color:var(--onv);font-size:11.5px;max-width:460px}
+.rowact{background:none;border:1px solid transparent;border-radius:5px;color:var(--on3);
+ cursor:pointer;padding:2px 5px;font:inherit;font-size:11px;opacity:0}
+tr:hover .rowact{opacity:1}
+.rowact:hover{color:var(--accfg);border-color:var(--ol);background:var(--sc)}
+.rowact:disabled{display:none}
+.empty{padding:44px;text-align:center;color:var(--onv);font-size:12px}
+
+/* ── console ── */
+.console{flex:none;border-top:1px solid var(--ol);background:var(--cons)}
+.conshead{display:flex;align-items:center;gap:8px;padding:7px 14px;cursor:default}
+.conshead .dot{width:7px;height:7px;border-radius:50%;background:var(--on3);flex:none}
+.conshead.run .dot{background:var(--ok);animation:pulse 1.6s ease-in-out infinite}
+.conshead.fail .dot{background:var(--err)}
+.conshead.done .dot{background:var(--ok)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.constitle{font-size:11.5px;font-weight:540;color:var(--on)}
+.conselapsed{font-size:11px;color:var(--on3);font-variant-numeric:tabular-nums;
+ font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.consbtn{background:none;border:1px solid var(--ol);border-radius:5px;color:var(--onv);
+ font:inherit;font-size:11px;padding:2px 8px;cursor:pointer}
+.consbtn:hover{color:var(--on);border-color:var(--on3)}
+.conslog .note{color:var(--on3);font-style:italic}
+.conslog{margin:0;padding:0 14px 10px;height:150px;overflow:auto;
+ font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11px;line-height:1.55;
+ color:var(--consfg);white-space:pre-wrap;word-break:break-word}
+.console[data-open="0"] .conslog{display:none}
+.console[data-open="0"] .confirmbar{display:none}
+.confirmbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+ padding:9px 14px;margin:0 14px 10px;background:var(--accbg);border-radius:7px}
+.confirmbar .txt{font-size:11.5px;color:var(--accfg);flex:1;min-width:180px}
+.confirmbar button{background:var(--fill);border:0;border-radius:5px;color:var(--fillon);
+ font:inherit;font-size:11.5px;font-weight:540;padding:4px 11px;cursor:pointer}
+.confirmbar button.ghost{background:none;color:var(--accfg);border:1px solid var(--accfg)}
+
+/* ── facet popup + toast (unchanged behaviour, restyled) ── */
+.popup{position:absolute;z-index:60;background:var(--bg);border:1px solid var(--ol);
+ border-radius:9px;padding:8px;width:288px;box-shadow:0 10px 30px var(--shadow)}
+.popup input[type=search]{width:100%;margin-bottom:6px;padding:5px 8px;font:inherit;font-size:11.5px;
+ background:var(--inp);border:1px solid var(--ol);border-radius:6px;color:var(--on);outline:none}
+.popup input[type=search]:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--accring)}
+.popbtns{display:flex;gap:6px;margin-bottom:6px}
+.popbtns button{flex:1;background:var(--sc);border:1px solid var(--ol);border-radius:6px;
+ color:var(--onv);font:inherit;font-size:11px;padding:3px;cursor:pointer}
+.popbtns button:hover{color:var(--on)}
+.poplist{max-height:260px;overflow:auto}
+.poplist label{display:flex;align-items:center;gap:8px;padding:3px 5px;border-radius:5px;
+ cursor:pointer;font-size:11.5px}
+.poplist label:hover{background:var(--sc)}
+.poplist input{accent-color:var(--acc);margin:0}
+.poplist .pn{margin-left:auto;color:var(--on3);font-size:10.5px;font-variant-numeric:tabular-nums}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;
+ background:var(--on);color:var(--bg);padding:7px 15px;border-radius:7px;font-size:12px;
+ font-weight:520;opacity:0;transition:opacity .18s;pointer-events:none;box-shadow:0 6px 20px var(--shadow)}
+.toast.show{opacity:1}
+details.help{padding:0 14px 10px;color:var(--onv);font-size:11.5px}
+details.help summary{cursor:pointer;color:var(--accfg);font-size:11px}
+details.help code{background:var(--sc);padding:1px 4px;border-radius:4px;
+ font-family:ui-monospace,Menlo,monospace;font-size:10.5px}
+details.help td{padding:2px 12px 2px 0;border:0;font-size:11px}
+@media(max-width:900px){.why,.posted-col{display:none}}
+@media(max-width:640px){.rail{display:none}}
+</style></head><body>
+<div id="grain"></div>
+<div class="app">
+
+<header class="topbar">
+  <h1>Job Board</h1>
+  <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <span class="pill" id="serverpill"><span class="dot"></span><span id="serverlbl">offline</span></span>
+  <button class="iconbtn" id="theme" title="Theme: auto / light / dark" aria-label="Toggle theme">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9"/></svg>
+  </button>
+</header>
+
+<div class="body">
+  <nav class="rail">
+    <p class="lbl">Run</p>
+    <button class="item" data-cmd="scan"><svg class="ico" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Scan now<span class="k">S</span></button>
+    <button class="item" data-cmd="rebuild"><svg class="ico" viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>Rebuild board<span class="k">R</span></button>
+    <button class="item" data-cmd="drain"><svg class="ico" viewBox="0 0 24 24"><path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51C12.96 17.55 11 21 11 21z"/></svg>Drain ranking<span class="k">D</span></button>
+    <button class="item" data-cmd="dashboard"><svg class="ico" viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 14H4V8h16z"/></svg>Dashboard<span class="k">T</span></button>
+    <div class="enginerow">
+      <select id="engine" aria-label="career-ops engine script">
+        <option value="doctor.mjs">doctor.mjs</option>
+        <option value="tracker.mjs">tracker.mjs</option>
+        <option value="scan.mjs">scan.mjs --since 7</option>
+        <option value="rank-pipeline.mjs">rank-pipeline.mjs --limit 40</option>
+        <option value="verify-portals.mjs">verify-portals.mjs</option>
+        <option value="discover-ats.mjs">discover-ats.mjs (preview)</option>
+        <option value="validate-portals.mjs">validate-portals.mjs</option>
+        <option value="verify-pipeline.mjs">verify-pipeline.mjs</option>
+      </select>
+      <button id="enginerun">Run</button>
+    </div>
+    <label class="toggle" id="autorankrow">
+      <input type="checkbox" id="autorank" checked>
+      <span>Auto-rank new roles</span>
+    </label>
+    <p class="railnote" id="railnote" hidden>Open via <code>./board.sh</code> to enable commands.</p>
+
+    <div class="divider"></div>
+    <p class="lbl">Views</p>
+    <button class="item view" data-tok="tier:strong">Strong</button>
+    <button class="item view" data-tok="tier:good">Good</button>
+    <button class="item view" data-tok="is:new">New this scan</button>
+    <button class="item view" data-tok="loc:india">India</button>
+    <button class="item view" data-tok="loc:remote">Remote</button>
+    <button class="item view" data-tok="age:&lt;=7">Posted ≤ 7d</button>
+    <button class="item view" data-tok="is:unranked">Unranked</button>
+
+    <div class="divider"></div>
+    <p class="lbl">Filter</p>
+    <button class="item" id="clear">Clear all</button>
+    <button class="item" id="copylinks">Copy visible URLs</button>
+    <button class="item" id="copy">Copy link to view</button>
+  </nav>
+
+  <main class="main">
+    <div class="searchrow">
+      <div class="srch">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0A4.5 4.5 0 1 1 14 9.5 4.49 4.49 0 0 1 9.5 14"/></svg>
+        <input type="search" id="q" placeholder="Filter — loc:india role:backend score:>=4    (press / to focus)" autofocus>
+      </div>
+      <span class="count" id="count"></span>
+    </div>
+
+    <div class="tablewrap">
+      <table class="grid">
+        <thead><tr>
+          <th data-k="score"><span class="lbltxt">Score <span class="arw"></span></span><button class="fbtn" data-col="score" title="Filter">▾</button></th>
+          <th data-k="company"><span class="lbltxt">Company <span class="arw"></span></span><button class="fbtn" data-col="company" title="Filter">▾</button></th>
+          <th data-k="title"><span class="lbltxt">Role <span class="arw"></span></span><button class="fbtn" data-col="title" title="Filter">▾</button></th>
+          <th data-k="location"><span class="lbltxt">Location <span class="arw"></span></span><button class="fbtn" data-col="location" title="Filter">▾</button></th>
+          <th data-k="posted" class="posted-col"><span class="lbltxt">Posted <span class="arw"></span></span><button class="fbtn" data-col="posted" title="Filter">▾</button></th>
+          <th data-k="reason" class="why"><span class="lbltxt">Why <span class="arw"></span></span></th>
+          <th style="width:34px"></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>No roles match this filter.</div>
+      <details class="help"><summary>Query syntax</summary>
+        Tokens are <b>AND</b>-combined. Prefix <code>-</code> to negate. Values are case-insensitive
+        substring matches. Bare words search company + role + location + why.
+        <table>
+          <tr><td><code>role:backend</code></td><td>role/title contains "backend" (aliases <code>title:</code> <code>job:</code>)</td></tr>
+          <tr><td><code>loc:india</code></td><td>location contains "india" (aliases <code>location:</code> <code>place:</code>)</td></tr>
+          <tr><td><code>loc:india,remote</code></td><td>comma = <b>OR</b> within a field</td></tr>
+          <tr><td><code>company:anthropic</code></td><td>company contains "anthropic" (alias <code>co:</code>)</td></tr>
+          <tr><td><code>why:mcp</code></td><td>rank reason contains "mcp" (aliases <code>reason:</code> <code>note:</code>)</td></tr>
+          <tr><td><code>score:&gt;=4</code></td><td>operators <code>&gt; &gt;= &lt; &lt;= =</code> (bare <code>score:4</code> means ≥4)</td></tr>
+          <tr><td><code>tier:strong</code></td><td>strong / good / marginal / skip / unranked</td></tr>
+          <tr><td><code>age:&lt;=7</code></td><td>posted within N days</td></tr>
+          <tr><td><code>posted:&gt;=2026-08-20</code></td><td>posted on/after a date</td></tr>
+          <tr><td><code>is:new</code> · <code>is:ranked</code></td><td>flags (<code>-is:new</code> excludes)</td></tr>
+          <tr><td><code>"machine learning"</code></td><td>quote multi-word phrases</td></tr>
+        </table>
+        Your filter lives in the page URL — bookmark it, or use <b>Copy link to view</b>.
+      </details>
+    </div>
+
+    <section class="console" id="console" data-open="1">
+      <div class="conshead" id="conshead">
+        <span class="dot"></span>
+        <span class="constitle" id="constitle">Idle</span>
+        <span class="conselapsed" id="conselapsed"></span>
+        <span class="spacer"></span>
+        <button class="consbtn" id="conscancel" hidden>Cancel</button>
+        <button class="consbtn" id="constoggle">Hide</button>
+      </div>
+      <div class="confirmbar" id="confirmbar" hidden>
+        <span class="txt" id="confirmtext"></span>
+        <span id="confirmactions"></span>
+        <button class="ghost" id="confirmno">Cancel</button>
+      </div>
+      <pre class="conslog" id="conslog">Nothing running. Commands write their output here.</pre>
+    </section>
+  </main>
+</div>
+</div>
+
+<div class="popup" id="popup" hidden>
+  <input type="search" id="popq" placeholder="Search values…">
+  <div class="popbtns"><button id="popall">Select all</button><button id="popclear">Clear</button></div>
+  <div class="poplist" id="poplist"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let DATA=__DATA__, META=__META__;
+const TOKEN="__BOARD_TOKEN__";
+// The placeholder survives only when this file is opened directly (file://).
+// Served by board-server.py it is replaced with the real session token.
+const ONLINE=TOKEN.slice(0,2)!=="__";
+let sortK="score", sortDir=-1;
+
+//<<FILTER — pure, testable query engine (extracted by test harness)
+const FIELD_ALIAS={sc:'score',score:'score',co:'company',company:'company',
+ role:'title',title:'title',job:'title',loc:'location',location:'location',
+ place:'location',why:'reason',reason:'reason',note:'reason',
+ posted:'posted',tier:'tier'};
+function tokenize(q){
+ const toks=[]; const re=/(-)?(\w+:)?("[^"]*"|'[^']*'|\S+)/g; let m;
+ while((m=re.exec(q))){
+  const neg=m[1]==='-';
+  const field=m[2]?m[2].slice(0,-1).toLowerCase():null;
+  let val=m[3];
+  if((val[0]==='"'&&val.slice(-1)==='"')||(val[0]==="'"&&val.slice(-1)==="'")) val=val.slice(1,-1);
+  if(val==='') continue;
+  toks.push({neg:neg,field:field,val:val.toLowerCase()});
+ }
+ return toks;
+}
+function cmpNum(v,expr){
+ if(v==null||v===''||isNaN(v)) return false;
+ const m=String(expr).match(/^(>=|<=|>|<|=)?(-?[\d.]+)$/);
+ if(!m) return false;
+ const op=m[1]||'>=', n=parseFloat(m[2]);
+ return op==='>'?v>n:op==='<'?v<n:op==='<='?v<=n:op==='='?v===n:v>=n;
+}
+function cmpStr(v,expr){
+ if(!v) return false;
+ const m=String(expr).match(/^(>=|<=|>|<|=)?(.+)$/);
+ if(!m) return false;
+ const op=m[1]||'>=', s=m[2];
+ return op==='>'?v>s:op==='<'?v<s:op==='<='?v<=s:op==='='?v===s:v>=s;
+}
+function ageDays(posted,now){
+ if(!posted) return null;
+ const p=Date.parse(posted+'T00:00:00'); if(isNaN(p)) return null;
+ return Math.floor(((now||Date.now())-p)/86400000);
+}
+function tokMatch(r,t,now){
+ let res;
+ const f=t.field?FIELD_ALIAS[t.field]:null;
+ if(t.field==='is'){
+  res = t.val==='new'?r.is_new : t.val==='ranked'?(r.score!=null)
+      : t.val==='unranked'?(r.score==null) : false;
+ } else if(t.field==='new'){
+  res = (t.val==='false'||t.val==='no')?!r.is_new:r.is_new;
+ } else if(t.field==='age'){
+  const d=ageDays(r.posted,now); res=d==null?false:cmpNum(d,t.val);
+ } else if(f==='score'){
+  res=cmpNum(r.score,t.val);
+ } else if(f==='posted'){
+  res=cmpStr(r.posted,t.val);
+ } else if(f==='tier'){
+  res=(r.tier===t.val);
+ } else if(f){
+  res=t.val.split(',').some(function(x){return x&&(r[f]||'').toLowerCase().includes(x)});
+ } else {
+  const hay=(r.company+' '+r.title+' '+r.location+' '+r.reason).toLowerCase();
+  res=hay.includes(t.val);
+ }
+ return t.neg?!res:res;
+}
+function matchRow(r,toks,now){ return toks.every(function(t){return tokMatch(r,t,now)}); }
+//FILTER>>
+
+const $=function(id){return document.getElementById(id)};
+function esc(s){return (s||"").replace(/[&<>"]/g,function(c){
+ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function currentTokens(){ return $("q").value.trim().split(/\s+/).filter(Boolean); }
+
+function paintMeta(){
+ $("meta").textContent="Last scan "+META.stamp+" · "+META.total+" roles · "+
+  META.strong+" strong · "+META.good+" good · "+META.new+" new";
+}
+
+/* ── per-column facet filters ────────────────────────────────────────────── */
+var facets={};
+function colVal(r,col){
+ if(col==="score") return r.score==null?"—":r.score.toFixed(1);
+ return (r[col]||"").trim();
+}
+// Values offered for a column reflect the rows that survive every OTHER active
+// filter — the text query and the facets on other columns. Skipping this
+// column's own facet is deliberate: a selection you already made must still be
+// wideneable, which it wouldn't be if the list narrowed to what you'd picked.
+function distinctValues(col){
+ var toks=tokenize($("q").value.trim());
+ var m={};
+ DATA.forEach(function(r){
+  if(!matchRow(r,toks)||!matchFacets(r,col)) return;
+  var v=colVal(r,col); if(v==="")v="(blank)"; m[v]=(m[v]||0)+1;
+ });
+ // Keep already-picked values listed even at zero, or a value another filter
+ // now excludes could never be unchecked again.
+ (facets[col]||[]).forEach(function(v){ if(!(v in m)) m[v]=0; });
+ var arr=Object.keys(m).map(function(v){return {v:v,n:m[v]};});
+ if(col==="score") arr.sort(function(a,b){return (parseFloat(b.v)||-1)-(parseFloat(a.v)||-1);});
+ else if(col==="posted") arr.sort(function(a,b){return a.v<b.v?1:-1;});
+ else arr.sort(function(a,b){return b.n-a.n || (a.v.toLowerCase()<b.v.toLowerCase()?-1:1);});
+ return arr;
+}
+function matchFacets(r,skipCol){
+ for(var col in facets){
+  if(col===skipCol) continue;
+  var sel=facets[col]; if(!sel||!sel.length) continue;
+  var v=colVal(r,col); if(v==="")v="(blank)";
+  if(sel.indexOf(v)<0) return false;
+ }
+ return true;
+}
+
+var VISIBLE=[];
+function render(){
+ const toks=tokenize($("q").value.trim());
+ let rows=DATA.filter(function(r){return matchRow(r,toks)&&matchFacets(r)});
+ rows.sort(function(a,b){
+  let av,bv;
+  if(sortK==="score"){av=a.score==null?-1:a.score;bv=b.score==null?-1:b.score;}
+  else{av=(a[sortK]||"").toLowerCase();bv=(b[sortK]||"").toLowerCase();}
+  if(av<bv)return -sortDir; if(av>bv)return sortDir; return 0;
+ });
+ VISIBLE=rows;
+ $("rows").innerHTML=rows.map(function(r){
+  const sc=r.score==null?"—":r.score.toFixed(1);
+  const nw=r.is_new?'<span class="tag">New</span>':"";
+  return '<tr data-url="'+esc(r.url)+'" title="'+esc(r.url)+'">'+
+   '<td class="sc '+r.tier+'">'+sc+'</td>'+
+   '<td class="co">'+esc(r.company)+nw+'</td>'+
+   '<td><a href="'+encodeURI(r.url)+'" target="_blank" rel="noopener" tabindex="-1">'+(esc(r.title)||"role")+'</a>'+
+     '<span class="openhint">open ↗</span></td>'+
+   '<td class="loc">'+esc(r.location)+'</td>'+
+   '<td class="loc posted-col">'+esc(r.posted)+'</td>'+
+   '<td class="why">'+esc(r.reason)+'</td>'+
+   '<td><button class="rowact" data-url="'+esc(r.url)+'" title="Evaluate or draft this application"'+
+     (ONLINE?"":" disabled")+'>Draft</button></td>'+
+  '</tr>';
+ }).join("");
+ $("count").textContent=rows.length+" shown";
+ $("empty").hidden=!!rows.length;
+ syncURL();
+ const parts=currentTokens().map(function(p){return p.toLowerCase()});
+ document.querySelectorAll(".item.view").forEach(function(c){
+  c.classList.toggle("on",parts.indexOf(c.dataset.tok.toLowerCase())>=0);
+ });
+ document.querySelectorAll(".fbtn").forEach(function(b){
+  var col=b.dataset.col, active=facets[col]&&facets[col].length;
+  b.classList.toggle("on",!!active);
+  b.textContent=active?("▾ "+facets[col].length):"▾";
+ });
+}
+
+/* ── URL state ───────────────────────────────────────────────────────────── */
+function syncURL(){
+ var h=[];
+ var q=$("q").value.trim(); if(q) h.push("q="+encodeURIComponent(q));
+ var used={}; for(var c in facets){if(facets[c]&&facets[c].length)used[c]=facets[c];}
+ if(Object.keys(used).length) h.push("f="+encodeURIComponent(JSON.stringify(used)));
+ try{history.replaceState(null,"",h.length?("#"+h.join("&")):location.pathname+location.search)}catch(e){}
+}
+function loadURL(){
+ var qm=location.hash.match(/[#&]q=([^&]*)/); if(qm){try{$("q").value=decodeURIComponent(qm[1])}catch(e){}}
+ var fm=location.hash.match(/[#&]f=([^&]*)/);
+ if(fm){try{facets=JSON.parse(decodeURIComponent(fm[1]))||{}}catch(e){facets={}}}
+}
+
+/* ── facet popup ─────────────────────────────────────────────────────────── */
+var popupCol=null;
+function openPopup(col,btn){
+ if(popupCol===col){closePopup();return;}
+ popupCol=col;
+ var sel=facets[col]?facets[col].slice():[];
+ var selSet={}; sel.forEach(function(v){selSet[v]=1;});
+ var all=distinctValues(col);
+ var pop=$("popup");
+ function paint(filter){
+  var f=(filter||"").toLowerCase();
+  var list=all.filter(function(o){return !f||o.v.toLowerCase().indexOf(f)>=0;});
+  $("poplist").innerHTML=list.map(function(o){
+   var ck=selSet[o.v]?"checked":"";
+   return '<label><input type="checkbox" value="'+esc(o.v)+'" '+ck+'>'+
+          '<span>'+esc(o.v)+'</span><span class="pn">'+o.n+'</span></label>';
+  }).join("") || '<div class="pn" style="padding:6px">no matches</div>';
+ }
+ paint("");
+ $("popq").value="";
+ pop.hidden=false;
+ var r=btn.getBoundingClientRect();
+ pop.style.top=(window.scrollY+r.bottom+4)+"px";
+ var left=window.scrollX+r.left;
+ left=Math.min(left,window.scrollX+document.documentElement.clientWidth-296);
+ pop.style.left=Math.max(8,left)+"px";
+ $("popq").oninput=function(){paint(this.value)};
+ $("popq").focus();
+ $("poplist").onchange=function(e){
+  if(e.target.tagName!=="INPUT")return;
+  var v=e.target.value;
+  if(e.target.checked)selSet[v]=1; else delete selSet[v];
+  facets[col]=Object.keys(selSet);
+  render();
+ };
+ $("popall").onclick=function(){
+  var f=($("popq").value||"").toLowerCase();
+  all.forEach(function(o){if(!f||o.v.toLowerCase().indexOf(f)>=0)selSet[o.v]=1;});
+  facets[col]=Object.keys(selSet); paint($("popq").value); render();
+ };
+ $("popclear").onclick=function(){
+  selSet={}; facets[col]=[]; paint($("popq").value); render();
+ };
+}
+function closePopup(){ $("popup").hidden=true; popupCol=null; }
+document.addEventListener("click",function(e){
+ if(popupCol && !e.target.closest("#popup") && !e.target.closest(".fbtn")) closePopup();
+});
+
+/* ── toast + clipboard ───────────────────────────────────────────────────── */
+function toast(msg){
+ const t=$("toast"); t.textContent=msg; t.classList.add("show");
+ clearTimeout(toast._t); toast._t=setTimeout(function(){t.classList.remove("show")},1600);
+}
+function copyText(text,okMsg,failMsg){
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(function(){toast(okMsg)},function(){toast(failMsg)});
+ } else {
+  var ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);
+  ta.select();try{document.execCommand("copy");toast(okMsg)}catch(e){toast(failMsg)}
+  document.body.removeChild(ta);
+ }
+}
+function toggleToken(tok){
+ const parts=currentTokens();
+ const i=parts.map(function(p){return p.toLowerCase()}).indexOf(tok.toLowerCase());
+ if(i>=0) parts.splice(i,1); else parts.push(tok);
+ $("q").value=parts.join(" ");
+ render();
+}
+
+/* ── theme: auto → light → dark ──────────────────────────────────────────── */
+function applyTheme(t){
+ if(t==="auto") document.documentElement.removeAttribute("data-theme");
+ else document.documentElement.setAttribute("data-theme",t);
+ try{localStorage.setItem("board-theme",t)}catch(e){}
+}
+try{ $("autorank").checked = localStorage.getItem("board-autorank")!=="0"; }catch(e){}
+$("autorank").addEventListener("change",function(){
+ try{localStorage.setItem("board-autorank",this.checked?"1":"0")}catch(e){}
+ toast(this.checked?"New roles will be ranked after a scan":"Auto-rank off");
+});
+
+var themeMode="auto";
+try{themeMode=localStorage.getItem("board-theme")||"auto"}catch(e){}
+applyTheme(themeMode);
+$("theme").addEventListener("click",function(){
+ themeMode = themeMode==="auto"?"light":themeMode==="light"?"dark":"auto";
+ applyTheme(themeMode);
+ toast("Theme: "+themeMode);
+});
+
+/* ── command runner ──────────────────────────────────────────────────────── */
+var CMDS={}, activeRun=null, elapsedTimer=null, es=null, lastLineAt=Date.now();
+
+function api(path,opts){
+ opts=opts||{};
+ opts.headers=Object.assign({"X-Board-Token":TOKEN,"Content-Type":"application/json"},opts.headers||{});
+ return fetch(path,opts).then(function(res){
+  return res.json().catch(function(){return {}}).then(function(body){
+   if(!res.ok) throw new Error(body.error||("HTTP "+res.status));
+   return body;
+  });
+ });
+}
+function setServerPill(up,label){
+ var p=$("serverpill");
+ p.classList.toggle("up",up); p.classList.toggle("down",!up);
+ $("serverlbl").textContent=label;
+}
+function consoleWrite(lines,replace){
+ lastLineAt=Date.now();
+ var el=$("conslog");
+ if(replace) el.textContent="";
+ lines.forEach(function(line){
+  if(el.childNodes.length) el.appendChild(document.createTextNode("\n"));
+  if(line.slice(0,5)==="note:"){
+   var n=document.createElement("span"); n.className="note"; n.textContent=line;
+   el.appendChild(n);
+  } else el.appendChild(document.createTextNode(line));
+ });
+ el.scrollTop=el.scrollHeight;
+}
+function setConsoleState(cls,title,showCancel){
+ var h=$("conshead");
+ h.classList.remove("run","done","fail");
+ if(cls) h.classList.add(cls);
+ $("constitle").textContent=title;
+ $("conscancel").hidden=!showCancel;
+ if($("console").dataset.open==="0"&&cls==="run"){
+  $("console").dataset.open="1"; $("constoggle").textContent="Hide";
+ }
+}
+function clock(s){
+ return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+}
+// Some commands are silent for minutes by design (scan.mjs crawls ~194 portals
+// without printing). Showing how long output has been quiet — next to a
+// liveness flag the server confirms every 5s — is what separates "working" from
+// "hung", since we have no real progress signal to show.
+function startElapsed(from){
+ clearInterval(elapsedTimer);
+ elapsedTimer=setInterval(function(){
+  var s=Math.floor((Date.now()-from)/1000);
+  var txt=clock(s);
+  var quiet=Math.floor((Date.now()-lastLineAt)/1000);
+  if(activeRun&&quiet>=20) txt+="  ·  quiet "+clock(quiet);
+  $("conselapsed").textContent=txt;
+ },1000);
+}
+function stopElapsed(){ clearInterval(elapsedTimer); }
+
+function attach(runId,label){
+ activeRun=runId;
+ lastLineAt=Date.now();
+ setConsoleState("run",label,true);
+ startElapsed(Date.now());
+ consoleWrite([],true);
+ if(es) es.close();
+ es=new EventSource("/api/logs/"+encodeURIComponent(runId)+"?token="+encodeURIComponent(TOKEN));
+ es.addEventListener("line",function(e){ consoleWrite([JSON.parse(e.data)]); });
+ es.addEventListener("done",function(e){
+  var st=JSON.parse(e.data);
+  es.close(); es=null; activeRun=null; stopElapsed();
+  var ok=st.rc===0;
+  setConsoleState(ok?"done":"fail",
+   label+(st.cancelled?" — cancelled":ok?" — done":" — exited "+st.rc),false);
+  if(ok) refreshData();
+  // Auto-rank chains a second run when the scan finishes; follow it so its
+  // output lands in the same console instead of running invisibly.
+  refreshRail().then(function(state){
+   if(!state) return;
+   var live=(state.runs||[]).filter(function(r){return r.active});
+   if(live.length) attach(live[live.length-1].id,live[live.length-1].label);
+  });
+ });
+ es.onerror=function(){ /* EventSource retries on its own */ };
+ refreshRail();
+}
+
+function autoRankOn(){ return $("autorank").checked; }
+function runCommand(cmd,extra){
+ if(!ONLINE) return;
+ var body=Object.assign({cmd:cmd,auto_rank:autoRankOn()},extra||{});
+ api("/api/run",{method:"POST",body:JSON.stringify(body)}).then(function(res){
+  if(res.detached){ toast("Opened "+res.label+" in Terminal"); return; }
+  attach(res.run_id,res.label);
+ }).catch(function(err){ toast(err.message); });
+}
+
+// Measured on this machine: rank-pipeline averages ~1.75s per role, and
+// drain-ranking.sh stops after 40 rounds (~20 roles land per round), so a big
+// backlog takes several invocations. Quote both rather than "can run long".
+var SECS_PER_ROLE=1.75, ROLES_PER_DRAIN=800;
+function confirmText(cmd,spec){
+ var base="Run "+(spec.label||cmd)+"? "+(spec.note||"");
+ if(cmd!=="drain") return base;
+ var n=DATA.filter(function(r){return r.score==null}).length;
+ if(!n) return "Nothing to rank — every role already has a score.";
+ var mins=Math.max(1,Math.round(n*SECS_PER_ROLE/60));
+ var txt="Rank "+n+" un-annotated role"+(n===1?"":"s")+"? ≈"+mins+" min at the measured rate, and it spends Claude tokens.";
+ if(n>ROLES_PER_DRAIN) txt+=" drain-ranking.sh stops after 40 rounds (~"+ROLES_PER_DRAIN+" roles), so this backlog needs about "+Math.ceil(n/ROLES_PER_DRAIN)+" runs.";
+ return txt;
+}
+
+/* Inline confirm — no native dialogs, and it lives where the output will. */
+function askConfirm(text,actions){
+ var bar=$("confirmbar"), host=$("confirmactions");
+ $("confirmtext").textContent=text;
+ host.innerHTML="";
+ actions.forEach(function(a){
+  var b=document.createElement("button");
+  b.textContent=a.label;
+  b.onclick=function(){ bar.hidden=true; a.run(); };
+  host.appendChild(b);
+ });
+ bar.hidden=false;
+ $("console").dataset.open="1";
+}
+$("confirmno").addEventListener("click",function(){$("confirmbar").hidden=true});
+
+// The dropdown is built from the server's live allowlist, never from the
+// options baked into this file — otherwise a page served by a NEWER build can
+// offer a script an older still-running server rejects as "not allowlisted".
+function syncEngineOptions(list){
+ if(!list||!list.length) return;
+ var sel=$("engine");
+ var signature=list.map(function(o){return o.script}).join(",");
+ if(sel.dataset.signature===signature) return;
+ var keep=sel.value;
+ sel.innerHTML="";
+ list.forEach(function(o){
+  var opt=document.createElement("option");
+  opt.value=o.script; opt.textContent=o.label;
+  sel.appendChild(opt);
+ });
+ sel.dataset.signature=signature;
+ if(list.some(function(o){return o.script===keep})) sel.value=keep;
+}
+
+function refreshRail(){
+ if(!ONLINE) return Promise.resolve(null);
+ return api("/api/state").then(function(st){
+  CMDS=st.commands||{};
+  setServerPill(true,"connected");
+  syncEngineOptions(st.engine_scripts);
+  var live=(st.runs||[]).filter(function(r){return r.active});
+  var runningCmd={}; live.forEach(function(r){runningCmd[r.cmd]=1});
+  var busyPipeline=!!st.lanes.pipeline, busyDraft=!!st.lanes.draft;
+  document.querySelectorAll(".item[data-cmd]").forEach(function(b){
+   var cmd=b.dataset.cmd, spec=CMDS[cmd]||{};
+   var mine=!!runningCmd[cmd];
+   b.classList.toggle("running",mine);
+   // The command holding the lane stays enabled-looking; its peers grey out.
+   b.disabled = spec.lane==="pipeline" && busyPipeline && !mine;
+  });
+  $("enginerun").disabled=busyPipeline;
+  document.querySelectorAll(".rowact").forEach(function(b){b.disabled=busyDraft});
+  return st;
+ }).catch(function(){ setServerPill(false,"offline"); return null; });
+}
+
+function refreshData(){
+ if(!ONLINE) return;
+ api("/api/data").then(function(payload){
+  DATA=payload.rows; META=payload.meta;
+  paintMeta(); render();
+  toast("Board updated — "+META.total+" roles, "+META.new+" new");
+ }).catch(function(){});
+}
+
+/* ── wiring ──────────────────────────────────────────────────────────────── */
+$("q").addEventListener("input",render);
+$("clear").addEventListener("click",function(){$("q").value="";facets={};closePopup();render();$("q").focus()});
+$("copylinks").addEventListener("click",function(){
+ if(!VISIBLE.length){toast("No roles to copy");return;}
+ copyText(VISIBLE.map(function(r){return r.url}).join("\n"),VISIBLE.length+" URLs copied","Copy failed");
+});
+$("copy").addEventListener("click",function(){
+ copyText(location.href,"Link copied — bookmark it","Bookmark this page (⌘D) to save the filter");
+});
+document.querySelectorAll(".item.view").forEach(function(c){
+ c.addEventListener("click",function(){toggleToken(c.dataset.tok)});
+});
+document.querySelectorAll(".fbtn").forEach(function(b){
+ b.addEventListener("click",function(e){e.stopPropagation();openPopup(b.dataset.col,b)});
+});
+document.querySelectorAll("th[data-k] .lbltxt").forEach(function(lbl){
+ lbl.addEventListener("click",function(){
+  var th=lbl.closest("th"); const k=th.dataset.k;
+  if(sortK===k)sortDir=-sortDir; else{sortK=k;sortDir=k==="score"?-1:1;}
+  document.querySelectorAll("th .arw").forEach(function(a){a.textContent=""});
+  th.querySelector(".arw").textContent=sortDir>0?"▲":"▼";
+  render();
+ });
+});
+
+document.querySelectorAll(".item[data-cmd]").forEach(function(b){
+ b.addEventListener("click",function(){
+  var cmd=b.dataset.cmd, spec=CMDS[cmd]||{};
+  if(spec.confirm){
+   askConfirm(confirmText(cmd,spec),
+    [{label:"Run",run:function(){runCommand(cmd)}}]);
+  } else runCommand(cmd);
+ });
+});
+$("enginerun").addEventListener("click",function(){
+ var sel=$("engine"), script=sel.value;
+ var shown=sel.options[sel.selectedIndex].textContent;
+ askConfirm("Run ./cops-jobhunt "+shown+" against job-hunt data?",
+  [{label:"Run",run:function(){runCommand("engine",{script:script})}}]);
+});
+$("rows").addEventListener("click",function(e){
+ // Row-level open. Skip when the click was on a control (the Draft button or
+ // the title's own anchor — they handle themselves), and skip when the user
+ // was selecting text rather than clicking, or copying a title becomes
+ // impossible without navigating away.
+ if(!e.target.closest(".rowact")&&!e.target.closest("a")){
+  var sel=window.getSelection();
+  if(sel&&String(sel).length>0) return;
+  var tr=e.target.closest("tr[data-url]");
+  if(tr){ window.open(tr.dataset.url,"_blank","noopener"); return; }
+ }
+ var b=e.target.closest(".rowact"); if(!b) return;
+ var url=b.dataset.url;
+ askConfirm("Draft an application for this role? Runs claude and spends tokens; nothing is ever submitted.",[
+  {label:"Evaluate only",run:function(){runCommand("draft",{url:url,eval_only:true})}},
+  {label:"Full draft",run:function(){runCommand("draft",{url:url})}}
+ ]);
+});
+$("conscancel").addEventListener("click",function(){
+ if(!activeRun) return;
+ api("/api/cancel",{method:"POST",body:JSON.stringify({run_id:activeRun})}).catch(function(){});
+});
+$("constoggle").addEventListener("click",function(){
+ var c=$("console"), open=c.dataset.open==="1";
+ c.dataset.open=open?"0":"1";
+ this.textContent=open?"Show":"Hide";
+});
+
+const SHORTCUT={s:"scan",r:"rebuild",d:"drain",t:"dashboard"};
+document.addEventListener("keydown",function(e){
+ if(e.key==="Escape"){ if(popupCol)closePopup(); $("confirmbar").hidden=true; return; }
+ if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.metaKey||e.ctrlKey||e.altKey) return;
+ if(e.key==="/"){e.preventDefault();$("q").focus();return;}
+ var cmd=SHORTCUT[e.key.toLowerCase()];
+ if(cmd&&ONLINE){
+  e.preventDefault();
+  var btn=document.querySelector('.item[data-cmd="'+cmd+'"]');
+  if(btn&&!btn.disabled) btn.click();
+ }
+});
+
+/* ── boot ────────────────────────────────────────────────────────────────── */
+paintMeta();
+loadURL();
+render();
+if(ONLINE){
+ // Reattach to whatever is already running, so reloading mid-scan is safe.
+ refreshRail().then(function(st){
+  if(!st) return;
+  var live=(st.runs||[]).filter(function(r){return r.active});
+  if(live.length) attach(live[live.length-1].id,live[live.length-1].label);
+ });
+ setInterval(refreshRail,5000);
+}else{
+ setServerPill(false,"static file");
+ $("railnote").hidden=false;
+ document.querySelectorAll(".item[data-cmd]").forEach(function(b){b.disabled=true});
+ $("enginerun").disabled=true;
+ $("conslog").textContent="Opened as a static file — the Run rail is disabled.\nStart ./board.sh to run commands from here.";
+}
+</script>
+</body></html>

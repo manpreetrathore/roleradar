@@ -1,0 +1,44 @@
+# Personal data & generated state — this repo is a template others can reuse;
+# your own resume, contact info, application history, and scan results stay
+# local. See README's "Getting Started" section for what to create instead.
+#
+# Every pattern below is root-anchored (leading /). Several of career-ops'
+# OWN files inside .engine/ happen to share these basenames (.engine/cv.md,
+# .engine/resume.tex, .engine/resume.pdf, .engine/portals.yml.bak, etc. are
+# legitimate portable symlinks, not personal data) — an unanchored pattern
+# would silently strip those out of the repo too. Don't remove the leading /
+# from any of these without checking `git check-ignore -v .engine/<name>` first.
+
+# Live application-tracking data (pipeline, scan history, run logs, backups)
+/data/
+/reports/
+/output/
+/jds/
+
+# Personal scratch notes, not repo documentation
+/ROUGH.md
+
+# Generated board — rebuilt from data/pipeline.md by bin/build-board.py
+/board.html
+
+# Personal identity / CV content — copy the .example templates instead
+/config/profile.yml
+/cv.md
+/resume.tex
+/overleafResume.tex
+/modes/_custom.md
+/modes/_profile.md
+/documents/
+/*.pdf
+
+# Portal target list backups left by editing tools
+/portals.yml.bak*
+
+# Editor / tool-local state (not portable, not code)
+/.obsidian/
+/.superpowers/
+.engine/.playwright-mcp/
+
+# Python (safe unanchored — no legitimate .engine/ entry uses these names)
+__pycache__/
+*.pyc

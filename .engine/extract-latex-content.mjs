@@ -1,0 +1,1 @@
+../../career-ops/extract-latex-content.mjs

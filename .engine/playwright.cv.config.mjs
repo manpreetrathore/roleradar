@@ -1,0 +1,1 @@
+../../career-ops/playwright.cv.config.mjs

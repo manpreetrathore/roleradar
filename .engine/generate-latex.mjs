@@ -1,0 +1,1 @@
+../../career-ops/generate-latex.mjs

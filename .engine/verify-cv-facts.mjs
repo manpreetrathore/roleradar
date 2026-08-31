@@ -1,0 +1,1 @@
+../../career-ops/verify-cv-facts.mjs

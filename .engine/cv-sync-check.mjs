@@ -1,0 +1,1 @@
+../../career-ops/cv-sync-check.mjs

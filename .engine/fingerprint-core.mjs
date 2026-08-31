@@ -1,0 +1,1 @@
+../../career-ops/fingerprint-core.mjs

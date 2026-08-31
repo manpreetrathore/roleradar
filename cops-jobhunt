@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# cops-jobhunt — run ANY career-ops script against the segregated job-hunt data.
+#
+# Runs from the .engine symlink mirror with node --preserve-symlinks so scripts
+# that hardcode paths relative to their own file (rank-pipeline.mjs, etc.) read
+# and write JOBHUNT data (~/Trials/job-hunt), never career-ops/data.
+#
+# Examples:
+#   ./cops-jobhunt scan.mjs --since 7
+#   ./cops-jobhunt rank-pipeline.mjs --limit 40
+#   ./cops-jobhunt doctor.mjs
+#   ./cops-jobhunt tracker.mjs
+#
+# For interactive /career-ops modes (oferta/latex-tex/cover/contacto), use
+# draft-role.sh or Claude Code — see README "Applying to a role".
+set -euo pipefail
+
+JOBHUNT_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+
+set -a
+# shellcheck source=/dev/null
+source "$JOBHUNT_HOME/career-ops.env"
+set +a
+
+cd "$JOBHUNT_ENGINE"
+# shellcheck disable=SC2206
+NODE_FLAGS=($JOBHUNT_NODE_FLAGS)
+
+if [ "$#" -eq 0 ]; then
+  echo "usage: ./cops-jobhunt <script.mjs> [args...]   (e.g. ./cops-jobhunt rank-pipeline.mjs --limit 40)"
+  exit 1
+fi
+
+exec node "${NODE_FLAGS[@]}" "$@"

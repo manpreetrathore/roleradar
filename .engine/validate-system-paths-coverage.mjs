@@ -1,0 +1,1 @@
+../../career-ops/validate-system-paths-coverage.mjs

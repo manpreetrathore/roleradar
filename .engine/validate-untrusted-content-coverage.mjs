@@ -1,0 +1,1 @@
+../../career-ops/validate-untrusted-content-coverage.mjs

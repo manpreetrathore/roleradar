@@ -1,0 +1,1 @@
+../../career-ops/patch-latex-content.mjs

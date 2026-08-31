@@ -1,0 +1,1 @@
+../../../career-ops/modes/auto-pipeline.md

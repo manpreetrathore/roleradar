@@ -1,0 +1,1 @@
+../../../career-ops/modes/patterns.md

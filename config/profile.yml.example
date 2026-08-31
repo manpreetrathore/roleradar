@@ -1,0 +1,72 @@
+# Career-Ops Profile — template
+#
+# Copy this file to config/profile.yml (untracked — see .gitignore) and fill
+# in your own details. career-ops reads config/profile.yml at runtime for
+# evaluation, CV tailoring, and cover-letter generation.
+#
+# Lines marked TODO(confirm) are meant to be filled in or removed once you've
+# grounded them in your own resume/LinkedIn.
+
+candidate:
+  full_name: "Your Name"
+  email: "you@example.com"
+  phone: "+1 555 0100"
+  location: "City, Region, Country"
+  linkedin: "linkedin.com/in/your-handle"
+  portfolio_url: ""          # TODO(confirm): your portfolio/site, if any
+  github: "github.com/your-handle"
+  photo: ""                  # leave empty — most India/US/UK ATS penalize CV photos
+
+target_roles:
+  primary:
+    - "Your primary target title"
+    - "A second target title"
+  # Level guidance: list your current level's lateral equivalents as the
+  # highest-match targets, and one tier up as the stretch targets.
+  archetypes:
+    - name: "Example archetype name"
+      level: "e.g. SDE2 / SWE III / L4 / E4"
+      fit: "primary"
+      rationale: "Why this archetype is a strong match for you."
+
+narrative:
+  headline: "One-line summary of who you are and what you build"
+  exit_story: >-
+    Why you're job-hunting, in your own words — this feeds cover letters and
+    interview prep framing.
+  superpowers: []            # your top differentiators, if you want them called out explicitly
+  proof_points:
+    - name: "Your best project/achievement"
+      url: ""                # public URL if there is one
+      hero_metric: "The single most impressive quantified outcome"
+
+compensation:
+  target_range: "e.g. 70-100 LPA / $150-200k"
+  currency: "INR"
+  minimum: "your walk-away number"
+  location_flexibility: "e.g. Open to X, remote, and relocation abroad"
+
+location:
+  country: "Your country"
+  city: "Your city"
+  timezone: "Your timezone"
+  visa_status: "e.g. Authorized to work in X. Requires sponsorship elsewhere."
+  authorized_in: ["Your country"]
+  needs_sponsorship: true
+
+language:
+  output: en
+
+spend_tier: standard
+
+cv:
+  output_format: "latex"     # or "markdown" — see career-ops docs for supported formats
+
+# User-owned LaTeX CV for `/career-ops latex-tex` (tailored in place, formatting preserved).
+# cv.md remains the source of truth for evaluation and scoring.
+latex:
+  source: resume.tex         # path relative to job-hunt/, or an absolute path
+
+cover_letter:
+  notice_period_days: 30
+  primary_domain: "your target industry/domain"

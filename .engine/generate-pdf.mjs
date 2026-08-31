@@ -1,0 +1,1 @@
+../../career-ops/generate-pdf.mjs

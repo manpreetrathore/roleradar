@@ -1,0 +1,1 @@
+../../career-ops/validate-plugin-registry.mjs

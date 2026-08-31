@@ -1,0 +1,1 @@
+../../career-ops/check-table-freshness.mjs
