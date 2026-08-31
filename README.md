@@ -45,18 +45,17 @@ checkout lives somewhere else entirely (not a sibling).
 ```bash
 mkdir -p ~/dev && cd ~/dev \
   && npx @santifer/career-ops init \
-  && git clone <ROLERADAR_REPO_URL> roleradar \
+  && git clone https://github.com/manpreetrathore/roleradar.git \
   && cd roleradar \
   && mkdir -p data output reports \
   && ./cops-jobhunt doctor.mjs
 ```
 
-Replace `<ROLERADAR_REPO_URL>` with wherever you push this repo (e.g.
-`git@github.com:<you>/roleradar.git`). `npx @santifer/career-ops init` is
-career-ops' own installer — it clones career-ops into `./career-ops` and
-installs its dependencies (it may prompt you for a couple of choices; see
-career-ops' docs if you want a fully non-interactive install). Everything
-after that is this repo's own wiring. `doctor.mjs`'s output tells you exactly
+`npx @santifer/career-ops init` is career-ops' own installer — it clones
+career-ops into `./career-ops` and installs its dependencies (it may prompt
+you for a couple of choices; see career-ops' docs if you want a fully
+non-interactive install). Everything after that is this repo's own wiring.
+`doctor.mjs`'s output tells you exactly
 what's still missing (your `cv.md`, `config/profile.yml`, etc.) — that's
 *Bring your own identity*, step 4 below; nothing above can do that part for
 you, since it's your data.
